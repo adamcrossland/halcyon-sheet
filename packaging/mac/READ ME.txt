@@ -4,10 +4,17 @@ HALCYON · Runner's Files (macOS)
 To start
 --------
 1. Unzip this folder somewhere you'll keep it (for example, Applications or Documents).
-2. Right-click "Start Halcyon.command" and choose Open. macOS warns that it's from an
-   unidentified developer; click Open. (You only need to right-click the first time.
-   After that, double-click works.)
-3. A Terminal window opens and your browser opens on the app.
+2. Double-click "Start Halcyon.command". The first time, macOS refuses to open it because
+   the app isn't from an identified developer. That's expected. Close the message
+   (click Done, not Move to Trash).
+3. Open System Settings > Privacy & Security and scroll down to Security. You'll see
+   "Start Halcyon.command" was blocked. Click Open Anyway, enter your Mac password if
+   asked, then click Open Anyway again.
+   (On macOS 14 Sonoma or earlier you can instead right-click "Start Halcyon.command",
+   choose Open, then click Open.)
+4. A Terminal window opens and your browser opens on the app.
+
+You only need to do steps 2 and 3 once. After that, double-clicking works.
 
 To stop, close the Terminal window.
 
@@ -16,7 +23,8 @@ Your runners are saved in ~/Library/Application Support/HalcyonSheet/characters
 
 If it won't start
 -----------------
-Open Terminal, drag this folder onto it after typing "cd ", press Return, then run:
+Open Terminal, type "cd " (with a space), drag this folder onto the Terminal window,
+press Return, then run:
 
     xattr -dr com.apple.quarantine .
     codesign --force --sign - ./Halcyon

@@ -171,6 +171,7 @@ public class PdfTests
         if (!string.IsNullOrEmpty(outDir))
         {
             File.WriteAllBytes(Path.Combine(outDir, "dace.pdf"), bytes);
+            File.WriteAllText(Path.Combine(outDir, $"{c.Id:N}.json"), CharacterStore.Export(c));
             var ash = PregenTests.Ash().Build();
             ash.Leavings.Add(new Leaving { Name = "Warm stone", Strangeness = "1", Tuned = true, Use = "Always warm", Quirk = "Worth 5 scrip" });
             File.WriteAllBytes(Path.Combine(outDir, "ash.pdf"), new SheetRenderer().Render(ash));

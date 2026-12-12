@@ -1,6 +1,7 @@
 #!/bin/bash
 # Starts Halcyon Runner's Files on macOS.
-# The first time, macOS may refuse to open this file: right-click it and choose Open.
+# The first time, macOS refuses to open this file: allow it in System Settings > Privacy & Security
+# ("Open Anyway"), as READ ME.txt describes.
 cd "$(dirname "$0")" || exit 1
 
 # Files downloaded from the internet are quarantined; clear that for this folder only.

@@ -29,7 +29,25 @@ This builds three zips in `artifacts/packages`. Each one runs without installing
 Use `./publish.ps1 -Targets windows` to build just one. Each zip includes a `READ ME.txt` for players.
 
 - **Windows:** players double-click `Halcyon.exe`. A console window opens along with their browser, and closing the window stops the app. Because the app isn't code-signed, SmartScreen warns the first time ("More info" → "Run anyway").
-- **macOS:** players right-click `Start Halcyon.command` → Open the first time. Apple Silicon Macs only run signed programs, and Windows can't sign Mac apps, so that script clears the download quarantine and gives the app a local ad-hoc signature (`codesign --sign -`) before starting it. To get rid of the warning entirely you'd need an Apple Developer account to sign and notarize the app on a Mac.
+- **macOS:** players double-click `Start Halcyon.command`. The first time, macOS blocks it, and they allow it under System Settings → Privacy & Security → **Open Anyway**. Since macOS 15, right-click → Open no longer gets past this. The script clears the download quarantine. If the app isn't signed (zips built on Windows aren't), it gives the app a local ad-hoc signature (`codesign --sign -`), because Apple Silicon Macs only run signed programs. To get rid of the warning entirely you'd need an Apple Developer account to sign and notarize the app.
+
+### GitHub Actions
+
+`.github/workflows/build.yml` runs on every push to `main` and every pull request. It:
+
+1. Runs the tests on Linux.
+2. Builds each zip on its own platform: Windows, an Apple Silicon Mac (`macos-latest`) and an Intel Mac (`macos-15-intel`).
+3. Unzips each one and runs `packaging/smoke-test.sh`. That script starts the app the way a player would (on a Mac, through `Start Halcyon.command`, with the download quarantine set) and checks the roster page, scripts, icon and the filled-in PDF for the sample runner in `tests/smoke/characters`.
+4. Attaches the zips to the run. They're under **Artifacts** on the run's page.
+
+To make a release, push a tag:
+
+```powershell
+git tag v1.0
+git push origin v1.0
+```
+
+The workflow then publishes a GitHub Release with the three zips, built and checked on their own platforms. Zips built on a Mac are already ad-hoc signed.
 
 The packaged app runs in **desktop mode** (`Halcyon:Desktop` is true in `appsettings.json`). It listens only on `127.0.0.1`, uses port 5180 or any free port if that one is taken, and opens the default browser. `dotnet run` uses development settings, where desktop mode is off. To host it as a website instead, set `Halcyon:Desktop` to false.
 
