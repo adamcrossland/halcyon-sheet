@@ -1,9 +1,9 @@
 # Builds and tests Halcyon, and makes the player packages.
 #
-# - Every push to main and every pull request: run the tests, build the Windows and Mac zips on
-#   Windows and Mac runners, start each one and check it works. The zips are attached to the run
-#   as artifacts.
-# - Pushing a tag like v1.2: the same, then publish a GitHub Release with the three zips.
+# - Every push to main and every pull request: run the tests, build Halcyon.exe on Windows and the
+#   two Mac zips on Mac runners, start each one and check it works. The packages are attached to the
+#   run as artifacts.
+# - Pushing a tag like v1.2: the same, then publish a GitHub Release with the three packages.
 name: Build
 
 on:
@@ -60,16 +60,17 @@ jobs:
         shell: pwsh
         run: ./publish.ps1 -Targets ${{ matrix.target }}
 
-      # Unzip it the way players do (Finder's Archive Utility uses ditto) and try it.
-      - name: Unzip
+      # Put the package where a player would (Finder's Archive Utility unzips with ditto) and try it.
+      # On Windows the package is just Halcyon.exe, so it goes alone into an empty folder.
+      - name: Unpack
         shell: bash
         run: |
-          zip="artifacts/packages/Halcyon-${{ matrix.target }}.zip"
           dest="$RUNNER_TEMP/unzipped"
           if [[ "$RUNNER_OS" == "macOS" ]]; then
-            ditto -x -k "$zip" "$dest"
+            ditto -x -k "artifacts/packages/Halcyon-${{ matrix.target }}.zip" "$dest"
           else
-            pwsh -NoProfile -Command "Expand-Archive -Path '$zip' -DestinationPath '$dest'"
+            mkdir -p "$dest/Halcyon"
+            cp artifacts/packages/Halcyon.exe "$dest/Halcyon/"
           fi
 
       - name: Smoke test
@@ -79,8 +80,9 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: Halcyon-${{ matrix.target }}
-          path: artifacts/packages/Halcyon-${{ matrix.target }}.zip
-          compression-level: 0   # already a zip
+          path: |
+            artifacts/packages/Halcyon.exe
+            artifacts/packages/Halcyon-${{ matrix.target }}.zip
           if-no-files-found: error
 
   release:
@@ -99,7 +101,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" packages/*.zip \
+          gh release create "$GITHUB_REF_NAME" packages/Halcyon.exe packages/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --title "Halcyon $GITHUB_REF_NAME" \
             --generate-notes

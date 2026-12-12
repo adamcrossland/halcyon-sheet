@@ -12,4 +12,28 @@
     <ApplicationIcon>..\..\packaging\icon\halcyon.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!--
+    One-file publish (publish.ps1 sets BundleWebContent=true for Windows): the web SDK normally leaves
+    wwwroot, appsettings.json and the static-asset manifest next to the executable. Put them inside it
+    instead; with IncludeAllContentForSelfExtract they're unpacked to a temp folder on first run.
+  -->
+  <Target Name="BundleWebContent" BeforeTargets="_ComputeFilesToBundle"
+          DependsOnTargets="_SplitPublishStaticWebAssetsByCopyOptions;GenerateStaticWebAssetsPublishManifest"
+          Condition="'$(BundleWebContent)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'appsettings.Development.json' Or '%(Filename)%(Extension)' == 'web.config'" />
+      <!-- Static web assets (wwwroot, Blazor's scripts) and their manifest are copied by their own
+           targets rather than through ResolvedFileToPublish, so add them to the bundle explicitly. -->
+      <ResolvedFileToPublish Remove="@(_PublishStaticWebAssetsTargetPath)" />
+      <ResolvedFileToPublish Include="@(_PublishStaticWebAssetsTargetPath)"
+                             RelativePath="%(_PublishStaticWebAssetsTargetPath.TargetPath)"
+                             CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(StaticWebAssetEndpointsPublishManifestPath)"
+                             RelativePath="$(TargetName).staticwebassets.endpoints.json"
+                             CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" ExcludeFromSingleFile="false" />
+    </ItemGroup>
+  </Target>
+
 </Project>

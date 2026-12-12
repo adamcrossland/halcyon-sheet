@@ -18,17 +18,19 @@ Then open http://localhost:5180.
 ./publish.ps1
 ```
 
-This builds three zips in `artifacts/packages`. Each one runs without installing .NET:
+This builds three packages in `artifacts/packages`. None of them need .NET installed:
 
-| Zip | For |
+| Package | For |
 | --- | --- |
-| `Halcyon-windows.zip` | Windows 10/11 (64-bit) |
+| `Halcyon.exe` | Windows 10/11 (64-bit). One file, nothing to unzip. |
 | `Halcyon-mac-apple-silicon.zip` | Macs with M1 or later |
 | `Halcyon-mac-intel.zip` | Older Intel Macs |
 
-Use `./publish.ps1 -Targets windows` to build just one. Each zip includes a `READ ME.txt` for players.
+Use `./publish.ps1 -Targets windows` to build just one. The Mac zips include a `READ ME.txt` for players.
 
-- **Windows:** players double-click `Halcyon.exe`. A console window opens along with their browser, and closing the window stops the app. Because the app isn't code-signed, SmartScreen warns the first time ("More info" → "Run anyway").
+- **Windows:** players double-click `Halcyon.exe`. A console window opens along with their browser. It shows the address, where runners are saved, and that closing the window stops the app. Because the app isn't code-signed, SmartScreen warns the first time ("More info" → "Run anyway"), so mention that wherever you hand out the exe.
+  - The web files and `appsettings.json` are built into the exe; `BundleWebContent` in `Halcyon.Web.csproj` does this. On first run, .NET unpacks them to `%TEMP%\.net\Halcyon\<hash>`, and each new build unpacks to a new folder. You can delete old folders there whenever the app isn't running. Set `DOTNET_BUNDLE_EXTRACT_BASE_DIR` to unpack somewhere else.
+  - The settings come from the copy unpacked from the exe, not from a file next to it. To change a packaged exe's settings, use environment variables such as `Halcyon__DataDirectory`.
 - **macOS:** players double-click `Start Halcyon.command`. The first time, macOS blocks it, and they allow it under System Settings → Privacy & Security → **Open Anyway**. Since macOS 15, right-click → Open no longer gets past this. The script clears the download quarantine. If the app isn't signed (zips built on Windows aren't), it gives the app a local ad-hoc signature (`codesign --sign -`), because Apple Silicon Macs only run signed programs. To get rid of the warning entirely you'd need an Apple Developer account to sign and notarize the app.
 
 ### GitHub Actions
@@ -36,9 +38,9 @@ Use `./publish.ps1 -Targets windows` to build just one. Each zip includes a `REA
 `.github/workflows/build.yml` runs on every push to `main` and every pull request. It:
 
 1. Runs the tests on Linux.
-2. Builds each zip on its own platform: Windows, an Apple Silicon Mac (`macos-latest`) and an Intel Mac (`macos-15-intel`).
-3. Unzips each one and runs `packaging/smoke-test.sh`. That script starts the app the way a player would (on a Mac, through `Start Halcyon.command`, with the download quarantine set) and checks the roster page, scripts, icon and the filled-in PDF for the sample runner in `tests/smoke/characters`.
-4. Attaches the zips to the run. They're under **Artifacts** on the run's page.
+2. Builds each package on its own platform: Windows, an Apple Silicon Mac (`macos-latest`) and an Intel Mac (`macos-15-intel`).
+3. Puts each one in an empty folder (unzipping the Mac ones) and runs `packaging/smoke-test.sh`. That script starts the app the way a player would (on a Mac, through `Start Halcyon.command`, with the download quarantine set) and checks the roster page, scripts, icon and the filled-in PDF for the sample runner in `tests/smoke/characters`.
+4. Attaches the packages to the run. They're under **Artifacts** on the run's page.
 
 To make a release, push a tag:
 
@@ -47,7 +49,7 @@ git tag v1.0
 git push origin v1.0
 ```
 
-The workflow then publishes a GitHub Release with the three zips, built and checked on their own platforms. Zips built on a Mac are already ad-hoc signed.
+The workflow then publishes a GitHub Release with `Halcyon.exe` and the two Mac zips, each built and checked on its own platform. Zips built on a Mac are already ad-hoc signed.
 
 The packaged app runs in **desktop mode** (`Halcyon:Desktop` is true in `appsettings.json`). It listens only on `127.0.0.1`, uses port 5180 or any free port if that one is taken, and opens the default browser. `dotnet run` uses development settings, where desktop mode is off. To host it as a website instead, set `Halcyon:Desktop` to false.
 

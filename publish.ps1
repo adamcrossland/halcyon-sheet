@@ -3,8 +3,10 @@
     Builds self-contained Halcyon packages for Windows and macOS.
 
 .DESCRIPTION
-    Each package is a zip with a single-file executable (no .NET install needed), its wwwroot folder
-    and a READ ME. Output goes to artifacts\packages.
+    None of them need .NET installed. Output goes to artifacts\packages:
+    - Windows: Halcyon.exe, one file with everything inside it (web files and settings are unpacked
+      to a temp folder the first time it runs).
+    - macOS: a zip with the executable, its wwwroot folder, a launcher script and a READ ME.
 
 .EXAMPLE
     ./publish.ps1
@@ -72,33 +74,41 @@ foreach ($target in $Targets) {
     $out = Join-Path $staging $target
     Write-Host "`n=== $target ($rid) ===" -ForegroundColor Cyan
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+    $forWindows = $rid.StartsWith('win')
+
+    # On Windows, put wwwroot and appsettings.json inside the exe too (see BundleWebContent in
+    # Halcyon.Web.csproj). The Mac build keeps them beside the program, next to its launcher script.
+    $bundleAll = if ($forWindows) { 'true' } else { 'false' }
 
     dotnet publish $project -c $Configuration -r $rid --self-contained true -o $out `
         -p:PublishSingleFile=true `
         -p:EnableCompressionInSingleFile=true `
         -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:IncludeAllContentForSelfExtract=$bundleAll `
+        -p:BundleWebContent=$bundleAll `
         -p:DebugType=None `
         -p:GenerateDocumentationFile=false
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $rid" }
+
+    if ($forWindows) {
+        $exePath = Join-Path $packages 'Halcyon.exe'
+        Copy-Item (Join-Path $out 'Halcyon.Web.exe') $exePath -Force
+        Remove-Item -ErrorAction SilentlyContinue (Join-Path $packages 'Halcyon-windows.zip')   # older package format
+        $sizeMb = [math]::Round((Get-Item $exePath).Length / 1MB, 1)
+        Write-Host "Created $exePath ($sizeMb MB)" -ForegroundColor Green
+        continue
+    }
 
     # Tidy: development settings and IIS config aren't needed by players.
     Remove-Item -ErrorAction SilentlyContinue (Join-Path $out 'appsettings.Development.json'), (Join-Path $out 'web.config')
     Get-ChildItem $out -Filter *.pdb | Remove-Item
 
-    $forWindows = $rid.StartsWith('win')
-    $exeFrom = Join-Path $out ($(if ($forWindows) { 'Halcyon.Web.exe' } else { 'Halcyon.Web' }))
-    $exeName = if ($forWindows) { 'Halcyon.exe' } else { 'Halcyon' }
-    Move-Item $exeFrom (Join-Path $out $exeName) -Force
+    Move-Item (Join-Path $out 'Halcyon.Web') (Join-Path $out 'Halcyon') -Force
 
-    if ($forWindows) {
-        Copy-Item (Join-Path $root 'packaging/windows/*') $out
-    }
-    else {
-        Copy-Item (Join-Path $root 'packaging/mac/READ ME.txt') $out
-        # The launcher must have Unix line endings to run.
-        $cmd = [System.IO.File]::ReadAllText((Join-Path $root 'packaging/mac/Start Halcyon.command')).Replace("`r`n", "`n")
-        [System.IO.File]::WriteAllText((Join-Path $out 'Start Halcyon.command'), $cmd, [System.Text.UTF8Encoding]::new($false))
-    }
+    Copy-Item (Join-Path $root 'packaging/mac/READ ME.txt') $out
+    # The launcher must have Unix line endings to run.
+    $cmd = [System.IO.File]::ReadAllText((Join-Path $root 'packaging/mac/Start Halcyon.command')).Replace("`r`n", "`n")
+    [System.IO.File]::WriteAllText((Join-Path $out 'Start Halcyon.command'), $cmd, [System.Text.UTF8Encoding]::new($false))
 
     $zipPath = Join-Path $packages "Halcyon-$target.zip"
     New-UnixZip $out $zipPath 'Halcyon' @('Halcyon', 'Start Halcyon.command')

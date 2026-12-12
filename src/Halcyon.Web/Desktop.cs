@@ -54,6 +54,7 @@ internal static class Desktop
             Console.WriteLine($"  Running at {url}");
             Console.WriteLine("  Your browser should open by itself. If it doesn't, open that address.");
             Console.WriteLine("  Close this window (or press Ctrl+C) to stop.");
+            Console.WriteLine($"  Your runners are saved in {app.Services.GetRequiredService<Halcyon.Core.Storage.CharacterStore>().Folder}");
             Console.WriteLine();
             if (Environment.GetEnvironmentVariable("HALCYON_NO_BROWSER") is not { Length: > 0 }) OpenBrowser(url);
         });
