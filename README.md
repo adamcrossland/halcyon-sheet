@@ -49,7 +49,7 @@ git tag v1.0
 git push origin v1.0
 ```
 
-The workflow then publishes a GitHub Release with `Halcyon.exe` and the two Mac zips, each built and checked on its own platform. Zips built on a Mac are already ad-hoc signed.
+The workflow then publishes a GitHub Release with `Halcyon.exe` and the two Mac zips, each built and checked on its own platform. The release notes are the player instructions in `packaging/release-notes.md`, followed by an automatic list of changes. Share `https://github.com/adamcrossland/halcyon-sheet/releases/latest` with players; it always shows the newest release. Zips built on a Mac are already ad-hoc signed.
 
 The packaged app runs in **desktop mode** (`Halcyon:Desktop` is true in `appsettings.json`). It listens only on `127.0.0.1`, uses port 5180 or any free port if that one is taken, and opens the default browser. `dotnet run` uses development settings, where desktop mode is off. To host it as a website instead, set `Halcyon:Desktop` to false.
 

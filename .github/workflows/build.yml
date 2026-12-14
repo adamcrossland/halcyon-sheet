@@ -93,6 +93,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5   # for packaging/release-notes.md
       - uses: actions/download-artifact@v5
         with:
           path: packages
@@ -104,4 +105,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" packages/Halcyon.exe packages/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --title "Halcyon $GITHUB_REF_NAME" \
-            --generate-notes
+            --notes-file packaging/release-notes.md \
+            --generate-notes   # appends the list of changes below the player instructions
