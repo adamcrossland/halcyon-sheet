@@ -71,9 +71,22 @@ check() {   # check <path> <description> [text the response must contain]
 }
 
 check "/" "Roster page" "Dace Holloway"
+cp "$work/body" "$work/page.html"
 check "/_framework/blazor.web.js" "Blazor script"
-check "/app.css" "Stylesheet"
 check "/favicon.ico" "Icon"
+
+# Fetch each stylesheet and script the page links to, the way a browser does: by its fingerprinted
+# name and asking for each compression. A compressed variant that the server lists but can't find
+# comes back empty, which leaves the app unstyled.
+links=$(grep -oE '(href|src)="[^":]+\.(css|js)"' "$work/page.html" | sed -E 's/^(href|src)="//; s/"$//')
+[[ -n "$links" ]] || fail "the roster page links no stylesheets or scripts"
+for link in $links; do
+    for encoding in br gzip identity; do
+        size=$(curl -s -o /dev/null -w '%{http_code} %{size_download}' -H "Accept-Encoding: $encoding" "$url/$link")
+        [[ "$size" =~ ^200\ [1-9] ]] || fail "$link with $encoding encoding: got HTTP status and size '$size'"
+    done
+    echo "$link (br, gzip, plain): OK"
+done
 check "/characters/$id/sheet.pdf" "Filled-in PDF" "%PDF"
 
 pdf_size=$(wc -c <"$work/body" | tr -d ' ')
