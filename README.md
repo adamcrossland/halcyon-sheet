@@ -55,7 +55,7 @@ The packaged app runs in **desktop mode** (`Halcyon:Desktop` is true in `appsett
 
 ## What it does
 
-- **New runner wizard**: concept (people, class, name roller from *The Book of Odds*), scores (either array, or a class quickbuild), class powers (with the Sensitive's required *Spill-touched* and its Weird power), people powers (with choices like *Free of fate* or *Protagonistic*), starting kit, shopping with the starting budget, an oddment roller, and the "file on you" questions.
+- **New runner wizard**: concept (people, class, name roller from *The Book of Odds*), scores (either array, or a class quickbuild), class powers (with the Sensitive's required *Spill-touched* and its Weird power), people powers (with choices like *Free of fate* or *Protagonistic*), starting kit, shopping with the starting budget, an oddment roller, and the "file on you" questions. The tabs can be opened in any order once a class and people are chosen, and finished tabs get a check mark.
 - **Level-up wizard**: split the 6 pool between HEA and GRT, then take a class power, an advanced power, a Spill-touch power (level 10+, or any level for the Sensitive), or multiclass (take another class's power and give one up).
 - **Runner page**: edit everything on the sheet between sessions: current pool, exposure and marks (with a "coming home" d12 roll), conditions, weapons, armor, leavings, gear, contacts, money and notes.
 - **PDF**: fills `Character Sheet.pdf`. *Clean PDF* leaves current HEA/GRT, exposure, conditions and "used" boxes blank so you can track them in pencil. Anything that doesn't fit the sheet (more than 3 weapons, more than 4 advancement powers, long notes, and so on) goes on an extra page.

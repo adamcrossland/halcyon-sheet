@@ -2,6 +2,9 @@ using Halcyon.Core.Model;
 
 namespace Halcyon.Core.Rules;
 
+/// <summary>The creation wizard's steps, in the order they're shown.</summary>
+public enum CreationStep { Concept, Scores, ClassPowers, PeoplePowers, Gear, Story, Review }
+
 /// <summary>State of the character-creation wizard. <see cref="Build"/> turns it into a 1st-level character.</summary>
 public sealed class CreationDraft
 {
@@ -34,6 +37,29 @@ public sealed class CreationDraft
     public PeopleDef? People => Catalog.FindPeople(PeopleId);
 
     public string Choice(string powerId) => Choices.TryGetValue(powerId, out var v) ? v : "";
+
+    // ---------------------------------------------------------------- Moving between steps
+
+    /// <summary>
+    /// Why a step can't be opened yet, or null if it can. The powers, gear and story steps show the chosen
+    /// class's or people's content, so they need that choice; everything else can be done in any order.
+    /// </summary>
+    public string? LockedReason(CreationStep step) => step switch
+    {
+        CreationStep.ClassPowers or CreationStep.Gear or CreationStep.Story when Class is null => "Choose a class on the Concept tab first.",
+        CreationStep.PeoplePowers when People is null => "Choose a people on the Concept tab first.",
+        _ => null,
+    };
+
+    public List<string> Validate(CreationStep step) => step switch
+    {
+        CreationStep.Concept => ValidateConcept(),
+        CreationStep.Scores => ValidateScores(),
+        CreationStep.ClassPowers => ValidateClassPowers(),
+        CreationStep.PeoplePowers => ValidatePeoplePowers(),
+        CreationStep.Gear => ValidateGear(),
+        _ => [],
+    };
 
     // ---------------------------------------------------------------- Validation per step
 
@@ -74,10 +100,17 @@ public sealed class CreationDraft
         return e;
     }
 
-    public List<string> ValidateGear() => Scrip < 0 ? [$"You're {-Scrip} scrip over budget."] : [];
+    /// <summary>The budget comes from the scores, so there's nothing to check until they're set.</summary>
+    public List<string> ValidateGear() => ScoresComplete && Scrip < 0 ? [$"You're {-Scrip} scrip over budget."] : [];
 
     public List<string> ValidateAll() =>
-        [.. ValidateConcept(), .. ValidateScores(), .. ValidateClassPowers(), .. ValidatePeoplePowers(), .. ValidateGear()];
+        [
+            .. ValidateConcept(), .. ValidateScores(),
+            // ValidateConcept already reports a missing class or people.
+            .. Class is null ? [] : ValidateClassPowers(),
+            .. People is null ? [] : ValidatePeoplePowers(),
+            .. ValidateGear(),
+        ];
 
     // ---------------------------------------------------------------- Derived values
 
@@ -107,16 +140,42 @@ public sealed class CreationDraft
 
     public List<string> KitGearIds => Class is { } cls ? CharacterRules.StartingKit(cls, KitChoices, ClassPowerIds) : [];
 
+    const string SpillTouchedNote = "Spill-touched: ";
+
+    /// <summary>The Weird power a Sensitive quickbuild takes with Spill-touched, or null.</summary>
+    static string? SpillTouchedPower(Quickbuild qb) =>
+        qb.Note?.StartsWith(SpillTouchedNote) == true ? Catalog.FindWeird(qb.Note[SpillTouchedNote.Length..])?.Name : null;
+
+    /// <summary>
+    /// True when the player has picked class powers by hand, so applying a quickbuild would lose their work.
+    /// Powers that came from a quickbuild, or that the class requires, don't count.
+    /// </summary>
+    public bool HasHandPickedPowers
+    {
+        get
+        {
+            if (Class is not { } cls) return false;
+            var weird = ClassPowerIds.Contains("spill-touched") ? Choice("spill-touched") : "";
+            var required = cls.Powers.Where(p => p.Required).Select(p => p.Id);
+            if (string.IsNullOrWhiteSpace(weird) && !ClassPowerIds.Except(required).Any()) return false;
+            return !cls.Quickbuilds.Any(qb =>
+                ClassPowerIds.ToHashSet().SetEquals(qb.PowerIds) && (SpillTouchedPower(qb) is not { } w || w == weird));
+        }
+    }
+
+    /// <summary>Takes only a quickbuild's scores, leaving the class powers alone.</summary>
+    public void ApplyQuickbuildScores(Quickbuild qb)
+    {
+        Quickbuild = "";
+        Dice = qb.Dice;
+    }
+
     public void ApplyQuickbuild(Quickbuild qb)
     {
         Quickbuild = qb.Name;
         Dice = qb.Dice;
         ClassPowerIds = [.. qb.PowerIds];
-        if (qb.Note?.StartsWith("Spill-touched: ") == true)
-        {
-            var weird = Catalog.FindWeird(qb.Note["Spill-touched: ".Length..]);
-            if (weird is not null) Choices["spill-touched"] = weird.Name;
-        }
+        if (SpillTouchedPower(qb) is { } weird) Choices["spill-touched"] = weird;
     }
 
     // ---------------------------------------------------------------- Build

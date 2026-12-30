@@ -100,6 +100,15 @@ input.tiny { width: 3rem; }
 .steps li.current { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .steps li.done { border-color: var(--ink); }
 .steps li .linklike { color: inherit; }
+.steps.free li { padding: 0; }
+.steps.free button { background: none; border: 0; padding: .3rem .7rem; color: inherit; font: inherit; cursor: pointer; }
+.steps.free li:not(.current):not(.locked):hover { background: var(--sel); }
+.steps.free li.locked { opacity: .5; }
+.steps.free li.locked button { cursor: not-allowed; }
+.steps .mark { color: var(--ok); font-weight: 700; margin-left: .25rem; }
+.steps .current .mark { color: inherit; }
+.confirm { margin: .6rem 0; }
+.confirm p { margin: 0 0 .5rem; }
 .wizard-step { background: var(--paper); border: 1px solid var(--rule); padding: 1.2rem; }
 .wizard-nav { display: flex; gap: .5rem; margin-top: 1rem; }
 

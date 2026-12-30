@@ -5,7 +5,11 @@
 <PageTitle>Halcyon · New runner</PageTitle>
 
 <h1>New runner</h1>
-<StepNav Steps="StepNames" Current="step" OnSelect="GoTo" />
+<StepNav Steps="StepNames" Current="step" OnSelect="GoTo" FreeNavigation="true" LockedReason="Locked" IsComplete="IsComplete" />
+@if (LockHint is { } lockHint)
+{
+    <p class="hint">@lockHint</p>
+}
 <ScrollToTopOnChange Key="step" />
 
 <section class="wizard-step">
@@ -59,11 +63,22 @@
                 <span>@cls1.Name quickbuilds:</span>
                 @foreach (var qb in cls1.Quickbuilds)
                 {
-                    <button type="button" class="btn btn-sm @(d.Quickbuild == qb.Name ? "btn-primary" : "")" @onclick="() => ApplyQuickbuild(qb)">
+                    <button type="button" class="btn btn-sm @(d.Quickbuild == qb.Name ? "btn-primary" : "")" @onclick="() => ChooseQuickbuild(qb)">
                         @qb.Name (d@(qb.Com)/d@(qb.Mov)/d@(qb.Rea)/d@(qb.Wil)/d@(qb.Cha))
                     </button>
                 }
             </div>
+            @if (pendingQuickbuild is { } pending)
+            {
+                <div class="notice confirm" role="alert">
+                    <p>The @pending.Name quickbuild comes with its own class powers. Replace the ones you've picked?</p>
+                    <div class="actions">
+                        <button type="button" class="btn btn-sm btn-primary" @onclick="() => ApplyQuickbuild(pending)">Replace my powers</button>
+                        <button type="button" class="btn btn-sm" @onclick="() => ApplyQuickbuildScores(pending)">Use its scores only</button>
+                        <button type="button" class="btn btn-sm" @onclick="() => pendingQuickbuild = null">Cancel</button>
+                    </div>
+                </div>
+            }
             @foreach (var r in cls1.Restrictions) { <p class="hint">⚠ @r</p> }
         }
 
@@ -157,15 +172,31 @@
                 </PowerCard>
             }
         </div>
-        <p class="derived">With these powers: HEA <strong>@d.Hea</strong> · GRT <strong>@d.Grt</strong></p>
+        @if (d.ScoresComplete)
+        {
+            <p class="derived">With these powers: HEA <strong>@d.Hea</strong> · GRT <strong>@d.Grt</strong></p>
+        }
+        else
+        {
+            <p class="hint">Set your scores to see your HEA and GRT. <button type="button" class="linklike" @onclick="() => GoTo((int)CreationStep.Scores)">Go to Scores</button></p>
+        }
         break;
 
     case 4: // ------------------------------------------------------------ Gear
         var kitCls = d.Class!;
         <h2>Gear &amp; scrip</h2>
-        <div class="budget @(d.Scrip < 0 ? "over" : "")">
-            Starting scrip 10 × (maxWIL + maxCHA) = <strong>@d.StartingScrip</strong> · spent @d.Spent · left <strong>@d.Scrip</strong>
-        </div>
+        @if (d.ScoresComplete)
+        {
+            <div class="budget @(d.Scrip < 0 ? "over" : "")">
+                Starting scrip 10 × (maxWIL + maxCHA) = <strong>@d.StartingScrip</strong> · spent @d.Spent · left <strong>@d.Scrip</strong>
+            </div>
+        }
+        else
+        {
+            <div class="budget">
+                Set your scores first: your starting scrip is 10 × (maxWIL + maxCHA). <button type="button" class="linklike" @onclick="() => GoTo((int)CreationStep.Scores)">Go to Scores</button>
+            </div>
+        }
 
         <h3>@kitCls.Name starting kit <small>free</small></h3>
         @for (int i = 0; i < kitCls.KitChoices.Length; i++)
@@ -259,7 +290,7 @@
         <Problems Items="d.ValidateAll()" />
         <div class="review">
             <div>
-                <h3>@d.Name</h3>
+                <h3>@(string.IsNullOrWhiteSpace(d.Name) ? "Unnamed runner" : d.Name)</h3>
                 <p>@d.People?.Name @d.Class?.Name · level 1@(string.IsNullOrWhiteSpace(d.Player) ? "" : " · player " + d.Player)</p>
                 <table class="mini">
                     <tr>@foreach (var s in Enum.GetValues<Score>()) { <th>@Catalog.ScoreName(s)</th> }<th>HEA</th><th>GRT</th></tr>
@@ -267,12 +298,12 @@
                         @foreach (var s in Enum.GetValues<Score>())
                         {
                             var bonus = CharacterRules.ScoreBonus(d.BuildPowers(), s);
-                            <td>d@(d.Dice.GetValueOrDefault(s))@(bonus != 0 ? $" ({CharacterRules.Signed(bonus)})" : "")</td>
+                            <td>@(d.Dice.TryGetValue(s, out var die) ? $"d{die}" : "—")@(bonus != 0 ? $" ({CharacterRules.Signed(bonus)})" : "")</td>
                         }
-                        <td>@d.Hea</td><td>@d.Grt</td>
+                        <td>@(d.ScoresComplete ? d.Hea : "—")</td><td>@(d.ScoresComplete ? d.Grt : "—")</td>
                     </tr>
                 </table>
-                <p><strong>Scrip:</strong> @d.Scrip · <strong>Oddment:</strong> @(string.IsNullOrWhiteSpace(d.Oddment) ? "none" : d.Oddment)</p>
+                <p><strong>Scrip:</strong> @(d.ScoresComplete ? d.Scrip : "—") · <strong>Oddment:</strong> @(string.IsNullOrWhiteSpace(d.Oddment) ? "none" : d.Oddment)</p>
             </div>
             <div>
                 <h3>Powers</h3>
@@ -312,33 +343,50 @@
     int arrayIndex;
     string shopCategory = "Iron";
     List<string>? problems;
+    /// <summary>Quickbuild waiting for the player to confirm it may replace the powers they picked.</summary>
+    Quickbuild? pendingQuickbuild;
+    /// <summary>Gear and Story have nothing required, so they only count as complete once opened.</summary>
+    readonly HashSet<int> visited = [0];
 
-    List<string> Validate(int s) => s switch
+    string? Locked(int s) => d.LockedReason((CreationStep)s);
+
+    string? LockHint => (d.Class, d.People) switch
     {
-        0 => d.ValidateConcept(),
-        1 => d.ValidateScores(),
-        2 => d.ValidateClassPowers(),
-        3 => d.ValidatePeoplePowers(),
-        4 => d.ValidateGear(),
-        _ => [],
+        (null, null) => "Choose a people and a class on the Concept tab to open every tab.",
+        (null, _) => "Choose a class on the Concept tab to open every tab.",
+        (_, null) => "Choose a people on the Concept tab to open every tab.",
+        _ => null,
+    };
+
+    bool IsComplete(int s) => (CreationStep)s switch
+    {
+        CreationStep.Review => false,
+        CreationStep.Gear => visited.Contains(s) && d.ScoresComplete && d.ValidateGear().Count == 0,
+        CreationStep.Story => visited.Contains(s),
+        var x => d.Validate(x).Count == 0,
     };
 
     void Next()
     {
-        problems = Validate(step);
-        if (problems.Count == 0) step++;
+        problems = d.Validate((CreationStep)step);
+        if (problems.Count == 0 && Locked(step + 1) is { } reason) problems = [reason];
+        if (problems.Count == 0) GoTo(step + 1);
     }
 
     void Back()
     {
-        problems = null;
-        step--;
+        var s = step - 1;
+        while (s > 0 && Locked(s) is not null) s--;
+        GoTo(s);
     }
 
     void GoTo(int s)
     {
+        if (Locked(s) is not null) return;
         problems = null;
+        pendingQuickbuild = null;
         step = s;
+        visited.Add(s);
     }
 
     void SetPeople(string id)
@@ -379,6 +427,7 @@
     void SetArray(int a)
     {
         arrayIndex = a;
+        pendingQuickbuild = null;
         d.Dice.Clear();
         d.Quickbuild = "";
     }
@@ -397,9 +446,28 @@
         return left.Count == 0 ? "none — all assigned" : string.Join(", ", left.Select(x => "d" + x));
     }
 
+    void ChooseQuickbuild(Quickbuild qb)
+    {
+        if (d.HasHandPickedPowers) pendingQuickbuild = qb;
+        else ApplyQuickbuild(qb);
+    }
+
     void ApplyQuickbuild(Quickbuild qb)
     {
         d.ApplyQuickbuild(qb);
+        ShowArrayOf(qb);
+    }
+
+    void ApplyQuickbuildScores(Quickbuild qb)
+    {
+        d.ApplyQuickbuildScores(qb);
+        ShowArrayOf(qb);
+    }
+
+    void ShowArrayOf(Quickbuild qb)
+    {
+        pendingQuickbuild = null;
+        problems = null;
         var sorted = qb.Dice.Values.OrderByDescending(v => v).ToArray();
         arrayIndex = Array.FindIndex(Catalog.ScoreArrays, a => a.SequenceEqual(sorted)) is var i and >= 0 ? i : 0;
     }

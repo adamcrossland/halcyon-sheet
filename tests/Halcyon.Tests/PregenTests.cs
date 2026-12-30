@@ -122,6 +122,57 @@ public class PregenTests
     }
 
     [Fact]
+    public void Wizard_steps_unlock_with_class_and_people()
+    {
+        var d = new CreationDraft();
+        CreationStep[] Locked() => Enum.GetValues<CreationStep>().Where(s => d.LockedReason(s) is not null).ToArray();
+
+        Assert.Equal([CreationStep.ClassPowers, CreationStep.PeoplePowers, CreationStep.Gear, CreationStep.Story], Locked());
+        d.ClassId = "guide";
+        Assert.Equal([CreationStep.PeoplePowers], Locked());
+        d.PeopleId = "human";
+        Assert.Empty(Locked());
+    }
+
+    [Fact]
+    public void Every_step_can_be_checked_in_an_empty_draft()
+    {
+        var d = new CreationDraft();
+        foreach (var s in Enum.GetValues<CreationStep>()) d.Validate(s);
+        Assert.Equal(d.ValidateAll().Count, d.ValidateAll().Distinct().Count());
+        Assert.Empty(d.BuildPowers());
+
+        // Shopping before the scores are set isn't "over budget"; it's judged once there is a budget.
+        d.PurchasedGearIds = ["service-revolver"];
+        Assert.Empty(d.ValidateGear());
+    }
+
+    [Fact]
+    public void Only_hand_picked_powers_need_confirming_before_a_quickbuild()
+    {
+        var gun = new CreationDraft { ClassId = "gun" };
+        Assert.False(gun.HasHandPickedPowers);
+        foreach (var qb in gun.Class!.Quickbuilds)
+        {
+            gun.ApplyQuickbuild(qb);
+            Assert.False(gun.HasHandPickedPowers);
+        }
+        gun.ClassPowerIds = ["quickdraw"];
+        Assert.True(gun.HasHandPickedPowers);
+        gun.ApplyQuickbuildScores(gun.Class.Quickbuilds[0]);
+        Assert.Equal(["quickdraw"], gun.ClassPowerIds);
+        Assert.True(gun.ScoresComplete);
+
+        // Spill-touched is required, so it only counts once its Weird power is chosen.
+        var sensitive = new CreationDraft { ClassId = "sensitive", ClassPowerIds = ["spill-touched"] };
+        Assert.False(sensitive.HasHandPickedPowers);
+        sensitive.Choices["spill-touched"] = Catalog.WeirdPowers[0].Name;
+        Assert.True(sensitive.HasHandPickedPowers);
+        sensitive.ApplyQuickbuild(sensitive.Class!.Quickbuilds[0]);
+        Assert.False(sensitive.HasHandPickedPowers);
+    }
+
+    [Fact]
     public void Store_round_trips()
     {
         var dir = Path.Combine(Path.GetTempPath(), "halcyon-test-" + Guid.NewGuid().ToString("N"));
